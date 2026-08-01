@@ -1,0 +1,1825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vaultreel — Private Video Library</title>
+
+<!-- Firebase compat SDKs (namespaced API, no bundler/module system needed) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+
+<style>
+  :root{
+    --bg:#020617; --card:#0f172a; --border:#1e293b; --text:#f1f5f9; --sub:#94a3b8;
+    --accent:#6366f1; --accent-hover:#4f46e5; --green:#34d399; --red:#f87171; --amber:#fbbf24;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    min-height:100%;}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit;}
+  input,textarea,select{font-family:inherit;}
+  a{color:inherit;}
+  .hidden{display:none !important;}
+  .fade-in{animation:fadeIn .25s ease;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;
+    border-radius:50%;display:inline-block;animation:spin .7s linear infinite;}
+
+  /* --- Login --- */
+  .login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;}
+  .login-box{width:100%;max-width:380px;}
+  .login-logo{display:flex;justify-content:center;gap:10px;align-items:center;margin-bottom:28px;}
+  .logo-icon{width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#818cf8,#4f46e5);
+    display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(79,70,229,.35);flex-shrink:0;}
+  .logo-icon svg{width:20px;height:20px;fill:#fff;}
+  .login-title{font-size:24px;font-weight:600;}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:18px;}
+  .login-card{padding:28px;text-align:center;}
+  .login-card h1{font-size:18px;margin:0 0 6px;}
+  .login-card p{font-size:14px;color:var(--sub);margin:0 0 20px;line-height:1.5;}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    border-radius:10px;padding:11px 16px;font-size:14px;font-weight:600;width:100%;transition:.15s;}
+  .btn-primary{background:var(--accent);color:#fff;}
+  .btn-primary:active{transform:scale(.98);background:var(--accent-hover);}
+  .btn-primary:disabled{opacity:.5;pointer-events:none;}
+  .btn-secondary{background:#1e293b;color:var(--text);}
+  .btn-secondary:active{transform:scale(.98);background:#293548;}
+  .input{width:100%;background:var(--bg);border:1px solid #334155;border-radius:10px;
+    padding:11px 12px;font-size:14px;color:var(--text);margin-bottom:12px;}
+  .input:focus{outline:2px solid var(--accent);}
+  .hint{font-size:11px;color:#64748b;margin-top:16px;line-height:1.5;}
+  .err-icon{width:48px;height:48px;border-radius:50%;background:rgba(248,113,113,.12);
+    display:flex;align-items:center;justify-content:center;margin:0 auto 14px;}
+  .err-text{font-size:13px;color:var(--red);background:rgba(248,113,113,.08);border-radius:10px;
+    padding:10px 12px;margin:-4px 0 12px;text-align:left;}
+
+  /* --- Navbar --- */
+  .navbar{position:sticky;top:0;z-index:30;background:rgba(2,6,23,.92);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--border);}
+  .navbar-inner{max-width:1100px;margin:0 auto;height:60px;display:flex;align-items:center;
+    justify-content:space-between;padding:0 16px;gap:10px;}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:600;flex-shrink:0;}
+  .brand .logo-icon{width:32px;height:32px;border-radius:9px;}
+  .brand .logo-icon svg{width:14px;height:14px;}
+  .nav-links{display:none;gap:4px;}
+  .nav-btn{display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:8px;
+    font-size:14px;font-weight:500;color:var(--sub);white-space:nowrap;}
+  .nav-btn.active{background:#1e293b;color:#fff;}
+  .nav-right{display:flex;align-items:center;gap:8px;}
+  .search-box{display:none;align-items:center;background:#0f172a;border:1px solid var(--border);
+    border-radius:10px;padding:0 10px;height:36px;width:220px;}
+  .search-box input{background:none;border:none;color:#fff;font-size:13px;width:100%;padding:0 6px;}
+  .search-box input:focus{outline:none;}
+  .icon-btn{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--sub);flex-shrink:0;}
+  .avatar-btn{width:32px;height:32px;border-radius:50%;background:rgba(99,102,241,.18);
+    border:1px solid rgba(99,102,241,.4);display:flex;align-items:center;justify-content:center;color:var(--accent);position:relative;overflow:hidden;flex-shrink:0;}
+  .avatar-btn img{width:100%;height:100%;object-fit:cover;}
+  .menu{position:absolute;right:0;top:42px;width:220px;background:var(--card);border:1px solid var(--border);
+    border-radius:14px;overflow:hidden;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.4);z-index:40;}
+  .menu-head{padding:10px 12px;color:var(--sub);border-bottom:1px solid var(--border);}
+  .menu-head b{color:#fff;display:block;word-break:break-all;}
+  .menu-item{width:100%;text-align:left;padding:10px 12px;display:flex;align-items:center;gap:8px;}
+  .menu-item:active{background:#1e293b;}
+  .mobile-search{display:flex;padding:8px 16px;border-top:1px solid var(--border);}
+  .mobile-nav{display:flex;border-top:1px solid var(--border);overflow-x:auto;}
+  .mobile-nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+    padding:8px 4px;font-size:10px;font-weight:600;color:var(--sub);white-space:nowrap;}
+  .mobile-nav button.active{color:var(--accent);}
+  @media(min-width:720px){.nav-links{display:flex;} .mobile-nav{display:none;} .mobile-search{display:none;} .search-box{display:flex;}}
+
+  /* --- Banners / hero --- */
+  .banner-wrap{max-width:1100px;margin:0 auto;padding:16px 16px 0;}
+  .banner-scroll{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px;}
+  .banner-scroll::-webkit-scrollbar{display:none;}
+  .banner-slide{position:relative;flex-shrink:0;width:88%;max-width:560px;aspect-ratio:21/9;
+    border-radius:16px;overflow:hidden;scroll-snap-align:start;background:linear-gradient(135deg,#4338ca,#0f172a);}
+  .banner-slide img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;}
+  .banner-caption{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.75),rgba(0,0,0,.05) 60%);
+    display:flex;flex-direction:column;justify-content:flex-end;padding:16px;}
+  .banner-caption h3{color:#fff;font-size:16px;margin:0 0 4px;font-weight:600;}
+  .banner-caption p{color:#e2e8f0;font-size:12px;margin:0;}
+  .hero{position:relative;padding:28px 16px 6px;max-width:1100px;margin:0 auto;}
+  .hero h1{font-size:21px;font-weight:600;margin:0 0 4px;}
+  .hero p{font-size:13px;color:var(--sub);margin:0;}
+
+  /* --- Content --- */
+  .section{max-width:1100px;margin:0 auto;padding:24px 16px;}
+  .section-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:8px;}
+  .section-title h2{font-size:15px;font-weight:600;margin:0;}
+  .link-btn{font-size:12px;color:var(--accent);font-weight:600;flex-shrink:0;}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;}
+  @media(min-width:640px){.grid{grid-template-columns:repeat(4,1fr);}}
+  .grid3{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;}
+  @media(min-width:640px){.grid3{grid-template-columns:repeat(3,1fr);}}
+  .tile{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;text-align:left;width:100%;transition:transform .15s, border-color .15s;}
+  .tile:active{transform:scale(.98);}
+  .tile-thumb{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,#1e293b,#0f172a);
+    display:flex;align-items:center;justify-content:center;}
+  .play-circle{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.12);
+    display:flex;align-items:center;justify-content:center;position:relative;z-index:1;}
+  .play-circle svg{width:16px;height:16px;fill:#fff;margin-left:2px;}
+  .dur-badge{position:absolute;bottom:8px;right:8px;font-size:10px;background:rgba(0,0,0,.7);
+    color:#fff;padding:2px 6px;border-radius:5px;z-index:1;}
+  .new-badge{position:absolute;top:8px;left:8px;font-size:9px;font-weight:700;background:var(--accent);
+    color:#fff;padding:2px 8px;border-radius:99px;z-index:1;}
+  .fav-badge{position:absolute;top:8px;right:8px;z-index:1;color:#fb7185;}
+  .tile-body{padding:10px 12px;}
+  .tile-title{font-size:13px;font-weight:500;margin:0 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .tile-sub{font-size:11px;color:var(--sub);margin:0;}
+  .folder-cover{height:78px;display:flex;align-items:flex-end;padding:10px;background-size:cover;background-position:center;}
+  .folder-body{padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .empty-box{background:var(--card);border:1px solid var(--border);border-radius:14px;
+    padding:26px;text-align:center;font-size:13px;color:var(--sub);grid-column:1/-1;}
+  .back-link{font-size:12px;color:var(--accent);font-weight:600;margin-bottom:14px;display:inline-block;}
+  .loading-box{text-align:center;padding:40px;color:var(--sub);font-size:13px;}
+
+  /* --- Modal --- */
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;
+    justify-content:center;padding:16px;z-index:50;}
+  .modal-box{width:100%;max-width:640px;max-height:90vh;overflow-y:auto;}
+  .modal-thumb{aspect-ratio:16/9;background:var(--card);border-radius:16px;border:1px solid var(--border);
+    display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;}
+  .modal-thumb video, .modal-thumb img.full{width:100%;height:100%;object-fit:contain;background:#000;}
+  .modal-play{width:60px;height:60px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;}
+  .modal-play svg{width:22px;height:22px;fill:#fff;margin-left:3px;}
+  .modal-info{display:flex;align-items:flex-start;justify-content:space-between;margin-top:14px;gap:10px;}
+  .modal-info h2{font-size:16px;margin:0 0 4px;}
+  .modal-info p{font-size:12px;color:var(--sub);margin:0;}
+  .modal-btns{display:flex;gap:8px;flex-shrink:0;}
+  .sq-btn{width:38px;height:38px;border-radius:10px;background:#1e293b;display:flex;align-items:center;justify-content:center;}
+  .sq-btn.on{color:#fb7185;}
+
+  /* --- PIN modal --- */
+  .pin-box{max-width:300px;width:100%;padding:24px;text-align:center;}
+  .pin-input{letter-spacing:6px;text-align:center;font-size:20px;}
+
+  /* --- Admin --- */
+  .admin-wrap{min-height:100vh;display:flex;}
+  .admin-sidebar{width:230px;border-right:1px solid var(--border);display:none;flex-direction:column;}
+  @media(min-width:900px){.admin-sidebar{display:flex;}}
+  .admin-side-head{height:60px;display:flex;align-items:center;padding:0 16px;border-bottom:1px solid var(--border);
+    font-size:13px;font-weight:600;gap:8px;}
+  .admin-nav{flex:1;padding:12px;display:flex;flex-direction:column;gap:2px;overflow-y:auto;}
+  .admin-nav-btn{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:8px;
+    font-size:13px;text-align:left;color:var(--sub);}
+  .admin-nav-btn.active{background:#1e293b;color:#fff;}
+  .admin-main{flex:1;padding:22px 20px;max-width:960px;overflow-x:hidden;}
+  .admin-mobile-bar{display:flex;flex-direction:column;gap:10px;margin-bottom:16px;}
+  @media(min-width:900px){.admin-mobile-bar{display:none;}}
+  .admin-mobile-top{display:flex;align-items:center;justify-content:space-between;}
+  .chip-row{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;}
+  .chip{flex-shrink:0;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:99px;
+    font-size:11px;font-weight:600;border:1px solid #334155;color:var(--sub);white-space:nowrap;}
+  .chip.active{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .admin-h1{font-size:19px;font-weight:600;margin:0 0 4px;}
+  .admin-sub{font-size:13px;color:var(--sub);margin:0 0 18px;}
+  .stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:22px;}
+  @media(min-width:640px){.stat-grid{grid-template-columns:repeat(4,1fr);}}
+  .stat-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;}
+  .stat-val{font-size:22px;font-weight:700;}
+  .stat-label{font-size:11px;color:var(--sub);margin-top:3px;}
+  .panel{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;}
+  .panel + .panel{margin-top:14px;}
+  .field-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:#64748b;margin:0 0 6px;}
+  .tag-row{display:flex;flex-wrap:wrap;gap:8px;}
+  .tag-btn{font-size:11px;padding:6px 11px;border-radius:99px;border:1px solid #334155;color:var(--sub);}
+  .tag-btn.on{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .user-row{padding:14px 0;border-bottom:1px solid var(--border);}
+  .user-row:last-child{border-bottom:none;}
+  .user-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap;}
+  .user-email{font-size:13px;font-weight:500;word-break:break-all;}
+  .badge-admin{font-size:9px;background:rgba(99,102,241,.2);color:#a5b4fc;padding:2px 8px;border-radius:99px;margin-left:6px;}
+  .status-pill{font-size:11px;padding:4px 10px;border-radius:99px;display:flex;align-items:center;gap:4px;font-weight:600;}
+  .status-active{background:rgba(52,211,153,.1);color:var(--green);}
+  .status-blocked{background:rgba(248,113,113,.1);color:var(--red);}
+  .remove-pill{font-size:11px;padding:4px 10px;border-radius:99px;background:#1e293b;color:#cbd5e1;font-weight:600;}
+  .role-pill{font-size:11px;padding:4px 10px;border-radius:99px;background:#1e293b;color:#a5b4fc;font-weight:600;}
+  .upload-box{width:130px;height:90px;border:1.5px dashed #334155;border-radius:12px;display:flex;
+    flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#64748b;font-size:10px;
+    cursor:pointer;background-size:cover;background-position:center;overflow:hidden;flex-shrink:0;}
+  .table{width:100%;font-size:13px;border-collapse:collapse;}
+  .table th{text-align:left;font-size:11px;color:var(--sub);padding:8px 4px;border-bottom:1px solid var(--border);}
+  .table td{padding:10px 4px;border-bottom:1px solid var(--border);}
+  .footer-note{text-align:center;font-size:11px;color:#64748b;padding:20px 0 40px;}
+  .row-gap{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  textarea.input{resize:vertical;min-height:56px;}
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px;}
+  .confirm-box{max-width:340px;width:100%;padding:20px;}
+  .confirm-box h3{font-size:15px;margin:0 0 8px;}
+  .confirm-box p{font-size:13px;color:var(--sub);margin:0 0 16px;line-height:1.5;}
+  .page-content{font-size:14px;line-height:1.7;color:#e2e8f0;white-space:pre-wrap;}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--card);
+    border:1px solid var(--border);border-radius:12px;padding:10px 18px;font-size:13px;z-index:70;
+    box-shadow:0 10px 30px rgba(0,0,0,.4);}
+</style>
+</head>
+<body>
+<div id="root">
+  <div class="loading-box"><span class="spinner"></span><br/><br/>Loading…</div>
+</div>
+<div id="modal-root"></div>
+<div id="toast-root"></div>
+
+<script>
+/* ============================================================
+   FIREBASE CONFIG — replace with your own project's config if
+   you fork this file for a different Firebase project.
+   ============================================================ */
+const firebaseConfig = {
+  apiKey: "AIzaSyBXN6CcheUm7WQuMFNz0Gm6qW_vE4iFZyQ",
+  authDomain: "ak-skill-hub.firebaseapp.com",
+  projectId: "ak-skill-hub",
+  storageBucket: "ak-skill-hub.firebasestorage.app",
+  messagingSenderId: "189522362878",
+  appId: "1:189522362878:web:952019f02f364c639f80af"
+};
+const SUPER_ADMIN_EMAIL = "abdullahkarim76128@gmail.com";
+
+/* ============================================================
+   CLOUDINARY CONFIG — videos/images are uploaded here instead
+   of Firebase Storage (no billing plan required).
+   Replace these two values with your own Cloudinary account's
+   cloud name and an UNSIGNED upload preset. See setup steps
+   in the chat instructions.
+   ============================================================ */
+const CLOUDINARY_CLOUD_NAME = "tt2guc6i";
+const CLOUDINARY_UPLOAD_PRESET = "ml_default";
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+const FieldValue = firebase.firestore.FieldValue;
+
+/* ============================================================
+   STATE
+   ============================================================ */
+let state = {
+  authChecked: false,
+  authed: false,
+  currentUser: null,        // { email, role, status, allowedFolders, displayName, photoURL, uid }
+  view: "home",             // home|folders|folderDetail|gallery|albumDetail|favorites|profile|page|search
+  activeFolderId: null,
+  activeAlbumId: null,
+  activePageId: null,
+  searchTerm: "",
+  modalItem: null,
+  adminOpen: false,
+  adminTab: "dashboard",
+  tapCount: 0,
+  showPinPrompt: false,
+  pinInput: "",
+  pinError: "",
+  loginError: "",
+  loginBusy: false,
+
+  editingFolder: null,
+  folderForm: { name: "", description: "", imageUrl: "", _file: null },
+  showContentForm: false,
+  contentForm: { type: "video", title: "", description: "", folderId: "", imageUrl: "", _imgFile: null, videoUrl: "", _vidFile: null },
+  newUserEmail: "",
+  newUserAccess: [],
+  editingAlbum: null,
+  albumForm: { name: "", description: "", imageUrl: "", _file: null },
+  showImageForm: false,
+  imageForm: { albumId: "", caption: "", imageUrl: "", _file: null },
+  editingPage: null,
+  pageForm: { title: "", slug: "", content: "", published: true },
+  showBannerForm: false,
+  bannerForm: { title: "", subtitle: "", imageUrl: "", _file: null, active: true },
+  siteNameInput: "",
+  logoUpload: { imageUrl: "", _file: null },
+
+  uploadingKey: null, // string key of the thing currently uploading, for spinner state
+  confirmDialog: null, // {title, message, onConfirm}
+};
+
+let folders = [];
+let videos = [];
+let albums = [];
+let images = [];
+let pages = [];
+let users = [];
+let favorites = []; // array of videoIds
+let settings = { siteName: "Vaultreel", logoUrl: "" };
+let adminPin = "";
+
+let unsubFolders = null, unsubVideosStandalone = null, unsubFolderVideos = null,
+    unsubAlbums = null, unsubImages = null, unsubPages = null, unsubUsers = null,
+    unsubSettings = null, unsubAdminAccess = null, unsubFavorites = null, unsubUserDoc = null;
+
+/* ============================================================
+   ICONS
+   ============================================================ */
+const ICONS = {
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"/></svg>',
+  heartFill: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"/></svg>',
+  user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
+  folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>',
+  image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>',
+  logout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>',
+  shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>',
+  users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  video: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>',
+  grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>',
+  settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>',
+  chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+  upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>',
+  ban: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.9" y1="4.9" x2="19.1" y2="19.1"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+  file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/></svg>',
+  google: '<svg viewBox="0 0 48 48"><path fill="#fff" d="M44.5 20H24v8.5h11.8C34.6 33.9 30 37 24 37c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.3 0 6.3 1.2 8.6 3.2l6-6C34.9 4.1 29.8 2 24 2 11.8 2 2 11.8 2 24s9.8 22 22 22c11 0 21-8 21-22 0-1.3-.1-2.7-.5-4z"/></svg>',
+};
+function ic(name, size){ return '<span style="width:'+(size||16)+'px;height:'+(size||16)+'px;display:inline-flex;flex-shrink:0">'+ICONS[name]+'</span>'; }
+function esc(s){
+  const d = document.createElement('div');
+  d.textContent = s == null ? "" : String(s);
+  return d.innerHTML;
+}
+function toast(msg){
+  const box = document.getElementById('toast-root');
+  box.innerHTML = '<div class="toast fade-in">'+esc(msg)+'</div>';
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(()=>{ box.innerHTML = ""; }, 2600);
+}
+
+/* ============================================================
+   FIRESTORE / STORAGE HELPERS
+   ============================================================ */
+function uploadFile(file, folderPath, key){
+  return new Promise((resolve, reject) => {
+    state.uploadingKey = key;
+    render();
+
+    if (CLOUDINARY_CLOUD_NAME.indexOf("PASTE_YOUR") === 0){
+      state.uploadingKey = null;
+      render();
+      reject(new Error("Cloudinary is not configured yet — set CLOUDINARY_CLOUD_NAME and CLOUDINARY_UPLOAD_PRESET at the top of the script."));
+      return;
+    }
+
+    const isVideo = file.type.startsWith("video/");
+    const resourceType = isVideo ? "video" : "image";
+    const uploadUrl = "https://api.cloudinary.com/v1_1/" + CLOUDINARY_CLOUD_NAME + "/" + resourceType + "/upload";
+    const cleanFolder = folderPath.replace(/[^a-zA-Z0-9_/-]/g, "_");
+
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+    formData.append("folder", "vaultreel/" + cleanFolder);
+
+    fetch(uploadUrl, { method: "POST", body: formData })
+      .then((res) => res.json())
+      .then((data) => {
+        state.uploadingKey = null;
+        if (data && data.secure_url){
+          resolve({ url: data.secure_url, path: data.public_id || "" });
+        } else {
+          render();
+          const msg = (data && data.error && data.error.message) ? data.error.message : "Upload failed.";
+          reject(new Error(msg));
+        }
+      })
+      .catch((err) => {
+        state.uploadingKey = null;
+        render();
+        reject(err);
+      });
+  });
+}
+
+function readFilePreview(file, cb){
+  const reader = new FileReader();
+  reader.onload = () => cb(reader.result);
+  reader.readAsDataURL(file);
+}
+
+/* ============================================================
+   AUTH
+   ============================================================ */
+function signIn(){
+  state.loginError = "";
+  state.loginBusy = true;
+  render();
+  const provider = new firebase.auth.GoogleAuthProvider();
+  auth.signInWithPopup(provider).catch((err) => {
+    state.loginBusy = false;
+    state.loginError = "Sign-in failed: " + (err && err.message ? err.message : "please try again.");
+    render();
+  });
+}
+
+function signOutNow(){
+  detachAllListeners();
+  auth.signOut();
+}
+
+auth.onAuthStateChanged(async (user) => {
+  state.authChecked = true;
+  if (!user){
+    state.authed = false;
+    state.currentUser = null;
+    detachAllListeners();
+    render();
+    return;
+  }
+  const email = (user.email || "").toLowerCase();
+  const ref = db.collection("authorizedUsers").doc(email);
+
+  try {
+    const snap = await ref.get();
+    if (!snap.exists){
+      if (email === SUPER_ADMIN_EMAIL){
+        await ref.set({
+          email, displayName: user.displayName || "", photoURL: user.photoURL || "",
+          role: "admin", status: "active", allowedFolders: [],
+          createdAt: FieldValue.serverTimestamp(), addedBy: "system",
+        });
+      } else {
+        state.loginError = "not-authorized";
+        state.loginBusy = false;
+        await auth.signOut();
+        render();
+        return;
+      }
+    } else if (snap.data().status !== "active"){
+      state.loginError = "blocked";
+      state.loginBusy = false;
+      await auth.signOut();
+      render();
+      return;
+    }
+  } catch(e){
+    console.error(e);
+    state.loginError = "Something went wrong checking your access. Please try again.";
+    state.loginBusy = false;
+    await auth.signOut();
+    render();
+    return;
+  }
+
+  state.authed = true;
+  state.loginBusy = false;
+  state.loginError = "";
+  state.uid = user.uid;
+  attachUserDocListener(email, user);
+});
+
+function attachUserDocListener(email, authUser){
+  if (unsubUserDoc) unsubUserDoc();
+  unsubUserDoc = db.collection("authorizedUsers").doc(email).onSnapshot((snap) => {
+    if (!snap.exists || snap.data().status !== "active"){
+      toast("Your access was removed.");
+      signOutNow();
+      return;
+    }
+    const d = snap.data();
+    state.currentUser = {
+      email, uid: authUser.uid,
+      displayName: authUser.displayName || d.displayName || "",
+      photoURL: authUser.photoURL || d.photoURL || "",
+      role: d.role || "user",
+      status: d.status || "active",
+      allowedFolders: d.allowedFolders || [],
+    };
+    attachDataListeners();
+    render();
+  });
+}
+
+function detachAllListeners(){
+  [unsubFolders, unsubVideosStandalone, unsubFolderVideos, unsubAlbums, unsubImages,
+   unsubPages, unsubUsers, unsubSettings, unsubAdminAccess, unsubFavorites, unsubUserDoc]
+    .forEach(u => { if (u) u(); });
+  unsubFolders = unsubVideosStandalone = unsubFolderVideos = unsubAlbums = unsubImages =
+    unsubPages = unsubUsers = unsubSettings = unsubAdminAccess = unsubFavorites = unsubUserDoc = null;
+  folders = []; videos = []; albums = []; images = []; pages = []; users = []; favorites = [];
+}
+
+function attachDataListeners(){
+  const u = state.currentUser;
+  const isAdmin = u.role === "admin";
+
+  if (unsubFolders) unsubFolders();
+  const foldersQuery = isAdmin
+    ? db.collection("folders").orderBy("order", "asc")
+    : db.collection("folders").where("allowedEmails", "array-contains", u.email);
+  unsubFolders = foldersQuery.onSnapshot((snap) => {
+    folders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    render();
+  }, (err) => console.error("folders listener", err));
+
+  if (unsubVideosStandalone) unsubVideosStandalone();
+  unsubVideosStandalone = db.collection("videos").where("folderId", "==", null)
+    .onSnapshot((snap) => {
+      const standalone = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      videos = videos.filter(v => v.folderId !== null).concat(standalone);
+      render();
+    }, (err) => console.error("standalone videos listener", err));
+
+  if (unsubAlbums) unsubAlbums();
+  unsubAlbums = db.collection("albums").orderBy("createdAt", "desc").onSnapshot((snap) => {
+    albums = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    render();
+  }, (err) => console.error("albums listener", err));
+
+  if (unsubImages) unsubImages();
+  unsubImages = db.collection("images").orderBy("createdAt", "desc").onSnapshot((snap) => {
+    images = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    render();
+  }, (err) => console.error("images listener", err));
+
+  if (unsubPages) unsubPages();
+  unsubPages = db.collection("pages").onSnapshot((snap) => {
+    pages = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => isAdmin || p.published !== false);
+    render();
+  }, (err) => console.error("pages listener", err));
+
+  if (unsubSettings) unsubSettings();
+  unsubSettings = db.collection("settings").doc("site").onSnapshot((snap) => {
+    settings = snap.exists ? snap.data() : { siteName: "Vaultreel", logoUrl: "" };
+    render();
+  }, (err) => console.error("settings listener", err));
+
+  if (unsubFavorites) unsubFavorites();
+  unsubFavorites = db.collection("favorites").where("uid", "==", u.uid).onSnapshot((snap) => {
+    favorites = snap.docs.map(d => d.data().videoId);
+    render();
+  }, (err) => console.error("favorites listener", err));
+
+  if (isAdmin){
+    if (unsubUsers) unsubUsers();
+    unsubUsers = db.collection("authorizedUsers").orderBy("createdAt", "desc").onSnapshot((snap) => {
+      users = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      render();
+    }, (err) => console.error("users listener", err));
+
+    if (unsubAdminAccess) unsubAdminAccess();
+    unsubAdminAccess = db.collection("settings").doc("adminAccess").onSnapshot((snap) => {
+      adminPin = snap.exists ? (snap.data().pin || "") : "";
+    }, (err) => console.error("adminAccess listener", err));
+  }
+}
+
+function listenFolderVideos(folderId){
+  if (unsubFolderVideos) unsubFolderVideos();
+  unsubFolderVideos = db.collection("videos").where("folderId", "==", folderId).onSnapshot((snap) => {
+    const inFolder = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    videos = videos.filter(v => v.folderId !== folderId).concat(inFolder);
+    render();
+  }, (err) => console.error("folder videos listener", err));
+}
+
+/* ============================================================
+   RENDER — top level dispatcher
+   ============================================================ */
+function render(){
+  const root = document.getElementById("root");
+  if (!state.authChecked){
+    root.innerHTML = '<div class="loading-box"><span class="spinner"></span><br/><br/>Loading…</div>';
+    return;
+  }
+  if (!state.authed){
+    root.innerHTML = renderLogin();
+    attachLoginHandlers();
+    renderModals();
+    return;
+  }
+  if (!state.currentUser){
+    root.innerHTML = '<div class="loading-box"><span class="spinner"></span><br/><br/>Checking your access…</div>';
+    return;
+  }
+  if (state.adminOpen){
+    root.innerHTML = renderAdmin();
+    attachAdminHandlers();
+    renderModals();
+    return;
+  }
+  root.innerHTML = renderSite();
+  attachSiteHandlers();
+  renderModals();
+}
+
+function renderModals(){
+  renderItemModal();
+  renderPinPrompt();
+  renderConfirmDialog();
+}
+
+/* ============================================================
+   LOGIN VIEW
+   ============================================================ */
+function renderLogin(){
+  if (state.loginError === "not-authorized" || state.loginError === "blocked"){
+    const msg = state.loginError === "blocked"
+      ? "This account has been blocked by the site owner."
+      : "This Gmail address hasn't been approved. Only Gmail addresses added by the admin can sign in.";
+    return '<div class="login-wrap"><div class="card login-card fade-in" style="max-width:380px">' +
+      '<div class="err-icon">'+ic('lock',20)+'</div>' +
+      '<h1>Access denied</h1><p>'+esc(msg)+'</p>' +
+      '<button class="btn btn-secondary" id="try-again">Try again</button>' +
+      '</div></div>';
+  }
+  const errBox = state.loginError && state.loginError !== "not-authorized" && state.loginError !== "blocked"
+    ? '<p class="err-text">'+esc(state.loginError)+'</p>' : "";
+  return '<div class="login-wrap"><div class="login-box fade-in">' +
+    '<div class="login-logo"><div class="logo-icon">'+(settings.logoUrl ? '<img src="'+esc(settings.logoUrl)+'" style="width:100%;height:100%;object-fit:cover;border-radius:14px">' : ic('play',20))+'</div>' +
+    '<div class="login-title">'+esc(settings.siteName || "Vaultreel")+'</div></div>' +
+    '<div class="card login-card">' +
+    '<h1>Private access only</h1>' +
+    '<p>Sign in with your Gmail account. Only addresses approved by the admin get in — everyone else is turned away.</p>' +
+    errBox +
+    '<button class="btn btn-primary" id="google-signin-btn" '+(state.loginBusy?'disabled':'')+'>' +
+    (state.loginBusy ? '<span class="spinner"></span> Signing in…' : ic('google',16)+' Continue with Google') +
+    '</button>' +
+    '</div></div></div>';
+}
+function attachLoginHandlers(){
+  const btn = document.getElementById("google-signin-btn");
+  if (btn) btn.onclick = signIn;
+  const tryAgain = document.getElementById("try-again");
+  if (tryAgain) tryAgain.onclick = () => { state.loginError = ""; render(); };
+}
+
+/* ============================================================
+   SHARED CONTENT HELPERS
+   ============================================================ */
+function visibleFolders(){
+  return folders; // already filtered by the Firestore query itself
+}
+function thumbHtml(item, opts){
+  opts = opts || {};
+  const dur = item.duration ? '<span class="dur-badge">'+esc(item.duration)+'</span>' : "";
+  const tag = item.tag ? '<span class="new-badge">'+esc(item.tag)+'</span>' : "";
+  const fav = opts.showFav && favorites.includes(item.id)
+    ? '<span class="fav-badge">'+ic('heartFill',15)+'</span>' : "";
+  if (item.thumbnailUrl || item.url){
+    const bg = item.thumbnailUrl || item.url;
+    const overlay = item.type === "image" ? "" : '<div class="play-circle">'+ic('play',16)+'</div>';
+    return '<div class="tile-thumb" style="background-image:url(\''+bg+'\');background-size:cover;background-position:center">'+overlay+dur+tag+fav+'</div>';
+  }
+  const inner = item.type === "image" ? ic('image', 22) : '<div class="play-circle">'+ic('play',16)+'</div>';
+  return '<div class="tile-thumb">'+inner+dur+tag+fav+'</div>';
+}
+function contentCardHtml(item){
+  return '<button class="tile" data-open-item="'+item.id+'">' + thumbHtml(item, {showFav:true}) +
+    '<div class="tile-body"><p class="tile-title">'+esc(item.title)+'</p>' +
+    '<p class="tile-sub">'+(item.type === "video" ? (item.views||0)+" views" : "Image")+'</p></div></button>';
+}
+function folderCardHtml(f){
+  const coverStyle = f.thumbnailUrl ? 'background-image:url(\''+f.thumbnailUrl+'\')' : 'background:linear-gradient(135deg,#6366f1,#4338ca)';
+  return '<button class="tile" data-open-folder="'+f.id+'">' +
+    '<div class="folder-cover" style="'+coverStyle+'">'+(f.thumbnailUrl?'':ic('folder',20))+'</div>' +
+    '<div class="folder-body"><div><p class="tile-title">'+esc(f.name)+'</p>' +
+    '<p class="tile-sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:9rem">'+esc(f.description || "No description")+'</p></div>' +
+    '<span style="color:var(--sub)">'+ic('chevron',15)+'</span></div></button>';
+}
+function albumCardHtml(a){
+  const coverStyle = a.coverUrl ? 'background-image:url(\''+a.coverUrl+'\')' : 'background:linear-gradient(135deg,#334155,#0f172a)';
+  const count = images.filter(im => im.albumId === a.id).length;
+  return '<button class="tile" data-open-album="'+a.id+'">' +
+    '<div class="tile-thumb" style="'+coverStyle+';background-size:cover;background-position:center">'+(a.coverUrl?'':ic('image',22))+'</div>' +
+    '<div class="tile-body"><p class="tile-title">'+esc(a.name)+'</p><p class="tile-sub">'+count+' photos</p></div></button>';
+}
+
+/* ============================================================
+   SITE (signed-in, non-admin-panel) VIEWS
+   ============================================================ */
+function renderSite(){
+  const u = state.currentUser;
+  const isSuperAdmin = u.role === "admin";
+  const navItems = [
+    { key: "home", label: "Home", icon: "home" },
+    { key: "folders", label: "Folders", icon: "folder" },
+    { key: "gallery", label: "Gallery", icon: "image" },
+    { key: "favorites", label: "Favorites", icon: "heart" },
+  ];
+  const navLinks = navItems.map(n => '<button class="nav-btn '+(state.view===n.key?'active':'')+'" data-nav="'+n.key+'">'+ic(n.icon,15)+' '+n.label+'</button>').join("");
+  const mobileNav = navItems.map(n => '<button class="'+(state.view===n.key?'active':'')+'" data-nav="'+n.key+'">'+ic(n.icon,16)+'<span>'+n.label+'</span></button>').join("");
+
+  let body = "";
+  if (state.view === "home") body = renderHome();
+  else if (state.view === "folders") body = renderFolders();
+  else if (state.view === "folderDetail") body = renderFolderDetail();
+  else if (state.view === "gallery") body = renderGallery();
+  else if (state.view === "albumDetail") body = renderAlbumDetail();
+  else if (state.view === "favorites") body = renderFavorites();
+  else if (state.view === "profile") body = renderProfile();
+  else if (state.view === "search") body = renderSearch();
+  else if (state.view === "page") body = renderPageView();
+
+  const avatarImg = u.photoURL ? '<img src="'+esc(u.photoURL)+'">' : ic('user',15);
+  const logoImg = settings.logoUrl ? '<img src="'+esc(settings.logoUrl)+'" style="width:100%;height:100%;object-fit:cover;border-radius:9px">' : ic('play',14);
+
+  return '<div>' +
+    '<nav class="navbar"><div class="navbar-inner">' +
+      '<button class="brand" id="logo-btn"><div class="logo-icon">'+logoImg+'</div><span>'+esc(settings.siteName||"Vaultreel")+'</span></button>' +
+      '<div class="nav-links">'+navLinks+'</div>' +
+      '<div class="nav-right">' +
+        '<div class="search-box"><span style="color:var(--sub)">'+ic('search',15)+'</span><input id="search-input-desktop" placeholder="Search…" value="'+esc(state.searchTerm)+'"/></div>' +
+        '<button class="icon-btn" id="search-toggle-mobile">'+ic('search',17)+'</button>' +
+        '<div style="position:relative">' +
+          '<button class="avatar-btn" id="avatar-btn">'+avatarImg+'</button>' +
+          '<div class="menu hidden" id="user-menu">' +
+            '<div class="menu-head">signed in as<b>'+esc(u.email)+'</b></div>' +
+            '<button class="menu-item" data-nav="profile" id="profile-menu-item">'+ic('user',14)+' Profile</button>' +
+            '<button class="menu-item" id="signout-btn">'+ic('logout',14)+' Sign out</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="mobile-search hidden" id="mobile-search-row"><div class="search-box" style="display:flex;width:100%"><span style="color:var(--sub)">'+ic('search',15)+'</span><input id="search-input-mobile" placeholder="Search…" value="'+esc(state.searchTerm)+'"/></div></div>' +
+    '<div class="mobile-nav">'+mobileNav+'</div>' +
+    '</nav>' +
+    body +
+    '<div class="footer-note">'+(isSuperAdmin ? "Tip: tap the logo 8 times fast to open the admin panel." : "")+'</div>' +
+    '</div>';
+}
+
+function renderBanners(){
+  const active = (settings.banners || []).filter(b => b.active !== false && b.imageUrl);
+  if (!active.length) return "";
+  return '<div class="banner-wrap"><div class="banner-scroll">' +
+    active.map(b => '<div class="banner-slide"><img src="'+esc(b.imageUrl)+'"/>' +
+      ((b.title||b.subtitle) ? '<div class="banner-caption">'+(b.title?'<h3>'+esc(b.title)+'</h3>':'')+(b.subtitle?'<p>'+esc(b.subtitle)+'</p>':'')+'</div>' : '') +
+      '</div>').join("") +
+    '</div></div>';
+}
+
+function renderHome(){
+  const vf = visibleFolders();
+  const standalone = videos.filter(c => !c.folderId);
+  return renderBanners() +
+    '<div class="hero"><h1>Welcome back</h1><p>Everything shared with you, in one place.</p></div>' +
+    '<div class="section">' +
+      '<div class="section-title"><h2>Your folders</h2>' + (vf.length ? '<button class="link-btn" data-nav="folders">View all</button>' : '') + '</div>' +
+      (vf.length === 0 ? '<div class="empty-box">No folders have been shared with your account yet.</div>' :
+        '<div class="grid">'+vf.map(folderCardHtml).join("")+'</div>') +
+    '</div>' +
+    (standalone.length ? '<div class="section" style="padding-top:0">' +
+      '<div class="section-title"><h2>Not in a folder</h2></div>' +
+      '<div class="grid">'+standalone.map(contentCardHtml).join("")+'</div></div>' : '');
+}
+
+function renderFolders(){
+  const vf = visibleFolders();
+  return '<div class="section"><h1 style="font-size:19px;font-weight:600;margin:0 0 4px">Folders</h1>' +
+    '<p style="font-size:13px;color:var(--sub);margin:0 0 18px">You only see folders that have been shared with your account.</p>' +
+    (vf.length === 0 ? '<div class="empty-box">No folders available.</div>' :
+      '<div class="grid">'+vf.map(folderCardHtml).join("")+'</div>') +
+    '</div>';
+}
+
+function renderFolderDetail(){
+  const f = folders.find(x => x.id === state.activeFolderId);
+  if (!f) return '<div class="section"><div class="empty-box">Folder not found or access was removed.</div></div>';
+  const list = videos.filter(c => c.folderId === state.activeFolderId);
+  return '<div class="section">' +
+    '<button class="back-link" id="back-to-folders">&larr; All folders</button>' +
+    '<h1 style="font-size:19px;font-weight:600;margin:0 0 4px">'+esc(f.name)+'</h1>' +
+    '<p style="font-size:13px;color:var(--sub);margin:0 0 18px">'+esc(f.description||"")+'</p>' +
+    '<div class="grid">'+(list.map(contentCardHtml).join("") || '<div class="empty-box">Nothing here yet.</div>')+'</div>' +
+    '</div>';
+}
+
+function renderGallery(){
+  return '<div class="section"><h1 style="font-size:19px;font-weight:600;margin:0 0 18px">Image gallery</h1>' +
+    (albums.length === 0 ? '<div class="empty-box">No albums yet.</div>' :
+      '<div class="grid3">'+albums.map(albumCardHtml).join("")+'</div>') +
+    '</div>';
+}
+
+function renderAlbumDetail(){
+  const a = albums.find(x => x.id === state.activeAlbumId);
+  if (!a) return '<div class="section"><div class="empty-box">Album not found.</div></div>';
+  const list = images.filter(im => im.albumId === state.activeAlbumId);
+  return '<div class="section">' +
+    '<button class="back-link" id="back-to-gallery">&larr; All albums</button>' +
+    '<h1 style="font-size:19px;font-weight:600;margin:0 0 4px">'+esc(a.name)+'</h1>' +
+    '<p style="font-size:13px;color:var(--sub);margin:0 0 18px">'+esc(a.description||"")+'</p>' +
+    '<div class="grid3">'+(list.map(im => '<button class="tile" data-open-image="'+im.id+'"><div class="tile-thumb" style="background-image:url(\''+im.url+'\');background-size:cover;background-position:center"></div>' +
+      (im.caption ? '<div class="tile-body"><p class="tile-sub">'+esc(im.caption)+'</p></div>' : '')+'</button>').join("") || '<div class="empty-box">No photos in this album yet.</div>')+'</div>' +
+    '</div>';
+}
+
+function renderFavorites(){
+  const favVideos = videos.filter(v => favorites.includes(v.id));
+  return '<div class="section"><h1 style="font-size:19px;font-weight:600;margin:0 0 18px">Favorites</h1>' +
+    (favVideos.length === 0 ? '<p style="font-size:13px;color:var(--sub)">Nothing saved yet. Tap the heart on any video to save it here.</p>' :
+      '<div class="grid">'+favVideos.map(contentCardHtml).join("")+'</div>') +
+    '</div>';
+}
+
+function renderProfile(){
+  const u = state.currentUser;
+  return '<div class="section" style="max-width:480px">' +
+    '<h1 style="font-size:19px;font-weight:600;margin:0 0 18px">Profile</h1>' +
+    '<div class="card" style="padding:20px;text-align:center;margin-bottom:16px">' +
+    '<div class="avatar-btn" style="width:64px;height:64px;margin:0 auto 14px">'+(u.photoURL?'<img src="'+esc(u.photoURL)+'">':ic('user',26))+'</div>' +
+    '<p style="font-weight:600;margin:0 0 2px">'+esc(u.displayName||u.email)+'</p>' +
+    '<p style="font-size:12px;color:var(--sub);margin:0 0 10px">'+esc(u.email)+'</p>' +
+    (u.role === "admin" ? '<span class="badge-admin">admin</span>' : '') +
+    '</div>' +
+    '<div class="card" style="padding:16px">' +
+    '<p class="field-label">Folders shared with you</p>' +
+    (u.role === "admin" ? '<p style="font-size:13px;color:var(--sub)">Full access to every folder.</p>' :
+      (folders.length ? '<div class="tag-row">'+folders.map(f=>'<span class="tag-btn on">'+esc(f.name)+'</span>').join("")+'</div>' :
+        '<p style="font-size:13px;color:var(--sub)">None yet.</p>')) +
+    '</div>' +
+    '<button class="btn btn-secondary" style="margin-top:16px" id="profile-signout-btn">'+ic('logout',14)+' Sign out</button>' +
+    '</div>';
+}
+
+function renderSearch(){
+  const term = state.searchTerm.trim().toLowerCase();
+  const vResults = term ? videos.filter(v => (v.title||"").toLowerCase().includes(term) || (v.description||"").toLowerCase().includes(term)) : [];
+  const fResults = term ? folders.filter(f => (f.name||"").toLowerCase().includes(term)) : [];
+  return '<div class="section">' +
+    '<h1 style="font-size:19px;font-weight:600;margin:0 0 18px">Search results for "'+esc(state.searchTerm)+'"</h1>' +
+    (!term ? '<p style="font-size:13px;color:var(--sub)">Type something to search.</p>' :
+      (fResults.length === 0 && vResults.length === 0 ? '<div class="empty-box">No matches found.</div>' :
+        (fResults.length ? '<div class="section-title"><h2>Folders</h2></div><div class="grid" style="margin-bottom:24px">'+fResults.map(folderCardHtml).join("")+'</div>' : '') +
+        (vResults.length ? '<div class="section-title"><h2>Videos & Images</h2></div><div class="grid">'+vResults.map(contentCardHtml).join("")+'</div>' : ''))) +
+    '</div>';
+}
+
+function renderPageView(){
+  const p = pages.find(x => x.id === state.activePageId);
+  if (!p) return '<div class="section"><div class="empty-box">Page not found.</div></div>';
+  return '<div class="section" style="max-width:680px">' +
+    '<h1 style="font-size:20px;font-weight:600;margin:0 0 14px">'+esc(p.title)+'</h1>' +
+    '<div class="page-content">'+esc(p.content||"")+'</div>' +
+    '</div>';
+}
+
+function attachSiteHandlers(){
+  document.querySelectorAll("[data-nav]").forEach(el => {
+    el.onclick = () => { state.view = el.getAttribute("data-nav"); state.activeFolderId = null; state.activeAlbumId = null; render(); };
+  });
+  const logoBtn = document.getElementById("logo-btn");
+  if (logoBtn) logoBtn.onclick = () => {
+    const isAdmin = state.currentUser.role === "admin";
+    if (!isAdmin){ state.view = "home"; render(); return; }
+    state.tapCount++;
+    if (state.tapCount >= 8){
+      state.tapCount = 0;
+      state.showPinPrompt = true;
+      state.pinInput = "";
+      state.pinError = "";
+      render();
+    } else {
+      clearTimeout(window.__tapTimer);
+      window.__tapTimer = setTimeout(() => { state.tapCount = 0; }, 1500);
+      state.view = "home";
+      render();
+    }
+  };
+  const avatarBtn = document.getElementById("avatar-btn");
+  const menu = document.getElementById("user-menu");
+  if (avatarBtn) avatarBtn.onclick = (e) => { e.stopPropagation(); menu.classList.toggle("hidden"); };
+  const signout = document.getElementById("signout-btn");
+  if (signout) signout.onclick = signOutNow;
+  const profileSignout = document.getElementById("profile-signout-btn");
+  if (profileSignout) profileSignout.onclick = signOutNow;
+
+  document.querySelectorAll("[data-open-folder]").forEach(el => {
+    el.onclick = () => { state.activeFolderId = el.getAttribute("data-open-folder"); state.view = "folderDetail"; listenFolderVideos(state.activeFolderId); render(); };
+  });
+  const backFolders = document.getElementById("back-to-folders");
+  if (backFolders) backFolders.onclick = () => { state.view = "folders"; state.activeFolderId = null; render(); };
+
+  document.querySelectorAll("[data-open-album]").forEach(el => {
+    el.onclick = () => { state.activeAlbumId = el.getAttribute("data-open-album"); state.view = "albumDetail"; render(); };
+  });
+  const backGallery = document.getElementById("back-to-gallery");
+  if (backGallery) backGallery.onclick = () => { state.view = "gallery"; state.activeAlbumId = null; render(); };
+
+  document.querySelectorAll("[data-open-item]").forEach(el => {
+    el.onclick = () => {
+      const id = el.getAttribute("data-open-item");
+      const item = videos.find(c => c.id === id);
+      state.modalItem = { kind: "video", data: item };
+      if (item && item.type !== "image"){
+        db.collection("videos").doc(id).update({ views: FieldValue.increment(1) }).catch(()=>{});
+      }
+      renderItemModal();
+    };
+  });
+  document.querySelectorAll("[data-open-image]").forEach(el => {
+    el.onclick = () => {
+      const id = el.getAttribute("data-open-image");
+      const item = images.find(im => im.id === id);
+      state.modalItem = { kind: "image", data: item };
+      renderItemModal();
+    };
+  });
+
+  const searchDesktop = document.getElementById("search-input-desktop");
+  const searchMobile = document.getElementById("search-input-mobile");
+  [searchDesktop, searchMobile].forEach(inp => {
+    if (!inp) return;
+    inp.onkeydown = (e) => { if (e.key === "Enter"){ state.searchTerm = inp.value; state.view = "search"; render(); } };
+  });
+  const searchToggle = document.getElementById("search-toggle-mobile");
+  const mobileSearchRow = document.getElementById("mobile-search-row");
+  if (searchToggle) searchToggle.onclick = () => mobileSearchRow.classList.toggle("hidden");
+}
+
+/* ============================================================
+   ITEM MODAL (video / image viewer + favorite toggle)
+   ============================================================ */
+function renderItemModal(){
+  const box = document.getElementById("modal-root");
+  const m = state.modalItem;
+  if (!m || !m.data){ box.innerHTML = ""; return; }
+  const item = m.data;
+  const isFav = m.kind === "video" && favorites.includes(item.id);
+  let mediaHtml;
+  if (m.kind === "image"){
+    mediaHtml = '<div class="modal-thumb"><img class="full" src="'+esc(item.url)+'"/></div>';
+  } else if (item.videoUrl){
+    mediaHtml = '<div class="modal-thumb"><video controls autoplay src="'+esc(item.videoUrl)+'"></video></div>';
+  } else {
+    mediaHtml = '<div class="modal-thumb">'+(item.thumbnailUrl ? '<img class="full" src="'+esc(item.thumbnailUrl)+'"/>' : '<div class="modal-play">'+ic('play',22)+'</div>')+'</div>';
+  }
+  box.innerHTML = '<div class="modal-bg fade-in" id="modal-bg"><div class="modal-box" id="modal-box">' +
+    mediaHtml +
+    '<div class="modal-info"><div><h2>'+esc(item.title||item.caption||"")+'</h2>' +
+    (item.description ? '<p>'+esc(item.description)+'</p>' : '') + '</div>' +
+    '<div class="modal-btns">' +
+    (m.kind === "video" ? '<button class="sq-btn '+(isFav?'on':'')+'" id="modal-fav-btn">'+ic(isFav?'heartFill':'heart',15)+'</button>' : '') +
+    '<button class="sq-btn" id="modal-close-btn">'+ic('x',15)+'</button>' +
+    '</div></div>' +
+    '</div></div>';
+  document.getElementById("modal-bg").onclick = () => { state.modalItem = null; renderItemModal(); };
+  document.getElementById("modal-box").onclick = (e) => e.stopPropagation();
+  document.getElementById("modal-close-btn").onclick = () => { state.modalItem = null; renderItemModal(); };
+  const favBtn = document.getElementById("modal-fav-btn");
+  if (favBtn) favBtn.onclick = () => toggleFavorite(item.id);
+}
+function toggleFavorite(videoId){
+  const u = state.currentUser;
+  const docId = u.uid + "_" + videoId;
+  const ref = db.collection("favorites").doc(docId);
+  if (favorites.includes(videoId)){
+    ref.delete().catch(console.error);
+  } else {
+    ref.set({ uid: u.uid, videoId, createdAt: FieldValue.serverTimestamp() }).catch(console.error);
+  }
+  renderItemModal();
+}
+
+/* ============================================================
+   PIN PROMPT (gate before admin panel opens)
+   ============================================================ */
+function renderPinPrompt(){
+  const box = document.getElementById("modal-root");
+  if (!state.showPinPrompt) return;
+  const existing = document.getElementById("pin-modal-bg");
+  if (existing) return; // avoid clobbering item modal render call ordering issues below
+}
+function showPinModal(){
+  const box = document.getElementById("modal-root");
+  box.innerHTML = '<div class="modal-overlay fade-in" id="pin-modal-bg"><div class="card pin-box">' +
+    '<div class="err-icon" style="background:rgba(99,102,241,.12)">'+ic('lock',20)+'</div>' +
+    '<h3 style="margin:0 0 6px">Admin PIN</h3>' +
+    '<p style="font-size:12px;color:var(--sub);margin:0 0 14px">Enter your admin PIN to open the admin panel.</p>' +
+    (state.pinError ? '<p class="err-text">'+esc(state.pinError)+'</p>' : '') +
+    '<input class="input pin-input" id="pin-input" maxlength="8" inputmode="numeric" placeholder="••••"/>' +
+    '<div class="row-gap" style="justify-content:center">' +
+    '<button class="btn btn-primary" style="width:auto;padding:9px 18px" id="pin-submit-btn">Unlock</button>' +
+    '<button class="btn btn-secondary" style="width:auto;padding:9px 18px" id="pin-cancel-btn">Cancel</button>' +
+    '</div></div></div>';
+  const input = document.getElementById("pin-input");
+  input.focus();
+  const submit = () => {
+    if (!adminPin){
+      state.pinError = "No PIN has been set yet. Set one from Site Settings first, using another admin session, or check Firestore settings/adminAccess.";
+      render(); showPinModal();
+      return;
+    }
+    if (input.value === adminPin){
+      state.showPinPrompt = false;
+      state.adminOpen = true;
+      box.innerHTML = "";
+      render();
+    } else {
+      state.pinError = "Incorrect PIN.";
+      render(); showPinModal();
+    }
+  };
+  document.getElementById("pin-submit-btn").onclick = submit;
+  input.onkeydown = (e) => { if (e.key === "Enter") submit(); };
+  document.getElementById("pin-cancel-btn").onclick = () => {
+    state.showPinPrompt = false; state.pinError = "";
+    box.innerHTML = "";
+    render();
+  };
+}
+
+/* ============================================================
+   CONFIRM DIALOG (generic)
+   ============================================================ */
+function renderConfirmDialog(){
+  if (!state.confirmDialog) return;
+  const box = document.getElementById("modal-root");
+  const c = state.confirmDialog;
+  box.innerHTML = '<div class="modal-overlay fade-in"><div class="card confirm-box">' +
+    '<h3>'+esc(c.title)+'</h3><p>'+esc(c.message)+'</p>' +
+    '<div class="row-gap"><button class="btn btn-primary" style="width:auto;padding:9px 16px" id="confirm-yes">Confirm</button>' +
+    '<button class="btn btn-secondary" style="width:auto;padding:9px 16px" id="confirm-no">Cancel</button></div>' +
+    '</div></div>';
+  document.getElementById("confirm-yes").onclick = () => { const fn = c.onConfirm; state.confirmDialog = null; box.innerHTML=""; fn(); };
+  document.getElementById("confirm-no").onclick = () => { state.confirmDialog = null; box.innerHTML=""; };
+}
+function askConfirm(title, message, onConfirm){
+  state.confirmDialog = { title, message, onConfirm };
+  renderConfirmDialog();
+}
+
+/* ============================================================
+   ADMIN PANEL
+   ============================================================ */
+function renderAdmin(){
+  const ADMIN_NAV = [
+    { key: "dashboard", label: "Dashboard", icon: "grid" },
+    { key: "users", label: "Users & folder access", icon: "users" },
+    { key: "folders", label: "Folders", icon: "folder" },
+    { key: "content", label: "Videos & Images", icon: "video" },
+    { key: "gallery", label: "Gallery Albums", icon: "image" },
+    { key: "banners", label: "Banners", icon: "grid" },
+    { key: "pages", label: "Dynamic Pages", icon: "file" },
+    { key: "settings", label: "Site Settings", icon: "settings" },
+  ];
+  const sideNav = ADMIN_NAV.map(n => '<button class="admin-nav-btn '+(state.adminTab===n.key?'active':'')+'" data-tab="'+n.key+'">'+ic(n.icon,15)+' '+esc(n.label)+'</button>').join("");
+  const chips = ADMIN_NAV.map(n => '<button class="chip '+(state.adminTab===n.key?'active':'')+'" data-tab="'+n.key+'">'+ic(n.icon,13)+' '+esc(n.label)+'</button>').join("");
+
+  let tabBody = "";
+  if (state.adminTab === "dashboard") tabBody = renderDashboardTab();
+  else if (state.adminTab === "users") tabBody = renderUsersTab();
+  else if (state.adminTab === "folders") tabBody = renderFoldersTab();
+  else if (state.adminTab === "content") tabBody = renderContentTab();
+  else if (state.adminTab === "gallery") tabBody = renderGalleryAdminTab();
+  else if (state.adminTab === "banners") tabBody = renderBannersTab();
+  else if (state.adminTab === "pages") tabBody = renderPagesTab();
+  else if (state.adminTab === "settings") tabBody = renderSettingsTab();
+
+  return '<div class="admin-wrap">' +
+    '<aside class="admin-sidebar"><div class="admin-side-head">'+ic('shield',16)+' Admin panel</div>' +
+    '<div class="admin-nav">'+sideNav+'</div>' +
+    '<button class="btn btn-secondary" style="margin:12px;width:auto" id="exit-admin-desktop">'+ic('chevron',14)+' Exit admin</button>' +
+    '</aside>' +
+    '<main class="admin-main">' +
+    '<div class="admin-mobile-bar"><div class="admin-mobile-top"><strong>Admin panel</strong>' +
+    '<button style="color:var(--accent);font-size:12px" id="exit-admin-mobile">Exit</button></div>' +
+    '<div class="chip-row">'+chips+'</div></div>' +
+    tabBody +
+    '</main></div>';
+}
+
+function renderDashboardTab(){
+  const stats = [
+    { label: "Folders", value: folders.length },
+    { label: "Videos & images", value: videos.length },
+    { label: "Gallery albums", value: albums.length },
+    { label: "Authorized users", value: users.length },
+  ];
+  return '<h1 class="admin-h1">Dashboard</h1><div class="stat-grid">' +
+    stats.map(s => '<div class="stat-card"><div class="stat-val">'+s.value+'</div><div class="stat-label">'+esc(s.label)+'</div></div>').join("") +
+    '</div>';
+}
+
+function renderUsersTab(){
+  const foldersChips = (u) => folders.length ? folders.map(f => {
+    const on = (u.allowedFolders||[]).includes(f.id);
+    return '<button class="tag-btn '+(on?'on':'')+'" data-toggle-folder="'+u.email+'|'+f.id+'">'+esc(f.name)+'</button>';
+  }).join("") : '<span style="font-size:11px;color:#64748b">No folders created yet.</span>';
+  const newAccessChips = folders.map(f => {
+    const on = state.newUserAccess.includes(f.id);
+    return '<button class="tag-btn '+(on?'on':'')+'" data-new-access="'+f.id+'">'+esc(f.name)+'</button>';
+  }).join("");
+
+  const rows = users.map(u => {
+    const isSelf = state.currentUser.email === u.email;
+    return '<div class="user-row"><div class="user-top">' +
+      '<span class="user-email">'+esc(u.email)+(u.role==='admin' ? '<span class="badge-admin">admin</span>' : '')+'</span>' +
+      '<div class="row-gap">' +
+      (u.email !== SUPER_ADMIN_EMAIL ? '<button class="role-pill" data-toggle-role="'+u.email+'">'+(u.role==='admin'?'Make user':'Make admin')+'</button>' : '') +
+      (!isSelf ? '<button class="status-pill '+(u.status==='active'?'status-active':'status-blocked')+'" data-toggle-status="'+u.email+'">'+ic(u.status==='active'?'check':'ban',11)+' '+u.status+'</button>' : '') +
+      (!isSelf ? '<button class="remove-pill" data-remove-user="'+u.email+'">'+ic('x',11)+' Remove</button>' : '') +
+      '</div></div>' +
+      (u.role === 'admin' ? '<p style="font-size:11px;color:#64748b;margin:0">Admins can see every folder and the admin panel.</p>' :
+        '<div class="tag-row">'+foldersChips(u)+'</div>') +
+      '</div>';
+  }).join("");
+
+  return '<h1 class="admin-h1">Users & folder access</h1>' +
+    '<p class="admin-sub">Only Gmail addresses listed here can sign in at all. For each one, choose exactly which folders they can open.</p>' +
+    '<div class="panel" style="margin-bottom:20px">' +
+    '<p style="font-size:13px;font-weight:600;margin:0 0 12px">Add a Gmail address</p>' +
+    '<input class="input" id="new-user-email" placeholder="name@gmail.com" value="'+esc(state.newUserEmail)+'"/>' +
+    '<p class="field-label">Allow access to folders</p>' +
+    '<div class="tag-row" style="margin-bottom:14px">'+newAccessChips+'</div>' +
+    '<button class="btn btn-primary" style="width:auto;padding:9px 16px" id="add-user-btn">'+ic('plus',14)+' Add user</button>' +
+    '</div>' +
+    '<div class="panel">'+(rows || '<p style="font-size:13px;color:var(--sub)">No users yet.</p>')+'</div>';
+}
+
+function renderFoldersTab(){
+  let editorHtml = "";
+  if (state.editingFolder){
+    const f = state.folderForm;
+    editorHtml = '<div class="panel" style="margin-bottom:16px">' +
+      '<p style="font-size:13px;font-weight:600;margin:0 0 12px">'+(state.editingFolder==='new'?'New folder':'Edit folder')+'</p>' +
+      '<p class="field-label">Cover image</p>' +
+      '<label class="upload-box" id="folder-upload-box" style="margin-bottom:14px;'+(f.imageUrl?('background-image:url(\''+f.imageUrl+'\');border-style:solid;'):'')+'">' +
+      (f.imageUrl ? '' : ic('upload',16)+'<span>Upload image</span>') +
+      '<input type="file" accept="image/*" id="folder-image-input" style="display:none"/></label>' +
+      '<p class="field-label">Name</p><input class="input" id="folder-name" placeholder="e.g. Product Demos" value="'+esc(f.name)+'"/>' +
+      '<p class="field-label">Description</p><textarea class="input" id="folder-desc" placeholder="What is inside this folder?">'+esc(f.description)+'</textarea>' +
+      '<div class="row-gap">' +
+      '<button class="btn btn-primary" style="width:auto;padding:9px 16px" id="save-folder-btn" '+(state.uploadingKey==='folder'?'disabled':'')+'>'+(state.uploadingKey==='folder'?'<span class="spinner"></span> Saving…':'Save folder')+'</button>' +
+      '<button class="btn btn-secondary" style="width:auto;padding:9px 16px" id="cancel-folder-btn">Cancel</button>' +
+      '</div></div>';
+  }
+  const cards = folders.map(f => {
+    const cover = f.thumbnailUrl ? 'background-image:url(\''+f.thumbnailUrl+'\');background-size:cover;background-position:center' : 'background:linear-gradient(135deg,#6366f1,#4338ca)';
+    return '<div class="tile"><div class="folder-cover" style="'+cover+'"></div>' +
+      '<div style="padding:10px 12px"><p class="tile-title">'+esc(f.name)+'</p>' +
+      '<p class="tile-sub" style="margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(f.description||"")+'</p>' +
+      '<div class="row-gap"><button class="btn btn-secondary" style="width:auto;padding:6px 12px;font-size:12px" data-edit-folder="'+f.id+'">Edit</button>' +
+      '<button class="remove-pill" data-delete-folder="'+f.id+'">Delete</button></div></div></div>';
+  }).join("");
+
+  return '<div class="section-title" style="margin-bottom:2px"><h1 class="admin-h1" style="margin:0">Folders</h1>' +
+    '<button class="btn btn-primary" style="width:auto;padding:9px 14px" id="new-folder-btn">'+ic('plus',14)+' New folder</button></div>' +
+    '<p class="admin-sub">Each folder gets a name, a description, and a cover image.</p>' +
+    editorHtml +
+    '<div class="grid3">'+(cards || '<div class="empty-box">No folders yet.</div>')+'</div>';
+}
+
+function renderContentTab(){
+  let formHtml = "";
+  if (state.showContentForm){
+    const cf = state.contentForm;
+    const typeChip = (t, label) => '<button class="tag-btn '+(cf.type===t?'on':'')+'" data-content-type="'+t+'">'+label+'</button>';
+    const folderOptions = '<option value="">No folder — standalone</option>' +
+      folders.map(f => '<option value="'+f.id+'" '+(cf.folderId===f.id?'selected':'')+'>'+esc(f.name)+'</option>').join("");
+    formHtml = '<div class="panel" style="margin-bottom:16px">' +
+      '<div class="tag-row" style="margin-bottom:14px">'+typeChip('video','Video')+typeChip('image','Image')+'</div>' +
+      '<p class="field-label">Thumbnail</p>' +
+      '<label class="upload-box" id="content-thumb-box" style="margin-bottom:14px;'+(cf.imageUrl?('background-image:url(\''+cf.imageUrl+'\');border-style:solid;'):'')+'">' +
+      (cf.imageUrl ? '' : ic('upload',16)+'<span>Upload thumbnail</span>') +
+      '<input type="file" accept="image/*" id="content-thumb-input" style="display:none"/></label>' +
+      (cf.type === 'video' ? '<p class="field-label">Video file (optional — stored in Firebase Storage)</p>' +
+        '<label class="upload-box" id="content-video-box" style="margin-bottom:14px;'+(cf.videoUrl?'border-style:solid;':'')+'">' +
+        (cf.videoUrl ? ic('check',20) : ic('upload',16)+'<span>Upload video</span>') +
+        '<input type="file" accept="video/*" id="content-video-input" style="display:none"/></label>' : '') +
+      '<p class="field-label">Name</p><input class="input" id="content-title" placeholder="Title" value="'+esc(cf.title)+'"/>' +
+      '<p class="field-label">Description</p><textarea class="input" id="content-desc" placeholder="Description">'+esc(cf.description)+'</textarea>' +
+      '<p class="field-label">Folder (optional)</p><select class="input" id="content-folder">'+folderOptions+'</select>' +
+      '<div class="row-gap">' +
+      '<button class="btn btn-primary" style="width:auto;padding:9px 16px" id="save-content-btn" '+(state.uploadingKey?'disabled':'')+'>'+(state.uploadingKey?'<span class="spinner"></span> Uploading…':'Save')+'</button>' +
+      '<button class="btn btn-secondary" style="width:auto;padding:9px 16px" id="cancel-content-btn">Cancel</button>' +
+      '</div></div>';
+  }
+  const cards = videos.map(c => '<div class="tile">'+thumbHtml(c)+'<div class="tile-body">' +
+    '<p class="tile-title">'+esc(c.title)+'</p>' +
+    '<p class="tile-sub">'+(c.folderId ? esc((folders.find(f=>f.id===c.folderId)||{}).name||"") : "No folder")+'</p>' +
+    '<button class="remove-pill" style="margin-top:6px" data-delete-content="'+c.id+'">Delete</button>' +
+    '</div></div>').join("");
+
+  return '<div class="section-title" style="margin-bottom:2px"><h1 class="admin-h1" style="margin:0">Videos & Images</h1>' +
+    '<button class="btn btn-primary" style="width:auto;padding:9px 14px" id="add-content-btn">'+ic('plus',14)+' Add new</button></div>' +
+    '<p class="admin-sub">Add a video or image either inside a folder, or standalone with no folder at all.</p>' +
+    formHtml +
+    '<div class="grid3">'+(cards || '<div class="empty-box">Nothing added yet.</div>')+'</div>';
+}
+
+function renderGalleryAdminTab(){
+  let albumEditor = "";
+  if (state.editingAlbum){
+    const af = state.albumForm;
+    albumEditor = '<div class="panel" style="margin-bottom:16px">' +
+      '<p style="font-size:13px;font-weight:600;margin:0 0 12px">'+(state.editingAlbum==='new'?'New album':'Edit album')+'</p>' +
+      '<label class="upload-box" id="album-cover-box" style="margin-bottom:14px;'+(af.imageUrl?('background-image:url(\''+af.imageUrl+'\');border-style:solid;'):'')+'">' +
+      (af.imageUrl?'':ic('upload',16)+'<span>Cover image</span>') +
+      '<input type="file" accept="image/*" id="album-cover-input" style="display:none"/></label>' +
+      '<p class="field-label">Name</p><input class="input" id="album-name" value="'+esc(af.name)+'"/>' +
+      '<p class="field-label">Description</p><textarea class="input" id="album-desc">'+esc(af.description)+'</textarea>' +
+      '<div class="row-gap"><button class="btn btn-primary" style="width:auto;padding:9px 16px" id="save-album-btn" '+(state.uploadingKey==='album'?'disabled':'')+'>'+(state.uploadingKey==='album'?'<span class="spinner"></span>':'Save album')+'</button>' +
+      '<button class="btn btn-secondary" style="width:auto;padding:9px 16px" id="cancel-album-btn">Cancel</button></div></div>';
+  }
+  let imageForm = "";
+  if (state.showImageForm){
+    const imf = state.imageForm;
+    const albumOptions = albums.map(a => '<option value="'+a.id+'" '+(imf.albumId===a.id?'selected':'')+'>'+esc(a.name)+'</option>').join("");
+    imageForm = '<div class="panel" style="margin-bottom:16px">' +
+      '<p class="field-label">Album</p><select class="input" id="image-album-select">'+albumOptions+'</select>' +
+      '<label class="upload-box" id="image-file-box" style="margin-bottom:14px;'+(imf.imageUrl?('background-image:url(\''+imf.imageUrl+'\');border-style:solid;'):'')+'">' +
+      (imf.imageUrl?'':ic('upload',16)+'<span>Photo</span>') +
+      '<input type="file" accept="image/*" id="image-file-input" style="display:none"/></label>' +
+      '<p class="field-label">Caption (optional)</p><input class="input" id="image-caption" value="'+esc(imf.caption)+'"/>' +
+      '<div class="row-gap"><button class="btn btn-primary" style="width:auto;padding:9px 16px" id="save-image-btn" '+(state.uploadingKey==='image'?'disabled':'')+'>'+(state.uploadingKey==='image'?'<span class="spinner"></span>':'Add photo')+'</button>' +
+      '<button class="btn btn-secondary" style="width:auto;padding:9px 16px" id="cancel-image-btn">Cancel</button></div></div>';
+  }
+  const albumCards = albums.map(a => {
+    const count = images.filter(im=>im.albumId===a.id).length;
+    const cover = a.coverUrl ? 'background-image:url(\''+a.coverUrl+'\');background-size:cover;background-position:center' : 'background:linear-gradient(135deg,#334155,#0f172a)';
+    return '<div class="tile"><div class="tile-thumb" style="'+cover+'"></div><div class="tile-body">' +
+      '<p class="tile-title">'+esc(a.name)+'</p><p class="tile-sub">'+count+' photos</p>' +
+      '<div class="row-gap" style="margin-top:6px"><button class="btn btn-secondary" style="width:auto;padding:6px 12px;font-size:12px" data-edit-album="'+a.id+'">Edit</button>' +
+      '<button class="remove-pill" data-delete-album="'+a.id+'">Delete</button></div></div></div>';
+  }).join("");
+
+  return '<div class="section-title" style="margin-bottom:2px"><h1 class="admin-h1" style="margin:0">Gallery Albums</h1>' +
+    '<div class="row-gap"><button class="btn btn-secondary" style="width:auto;padding:9px 14px" id="new-album-btn">'+ic('plus',14)+' New album</button>' +
+    (albums.length ? '<button class="btn btn-primary" style="width:auto;padding:9px 14px" id="add-image-btn">'+ic('plus',14)+' Add photo</button>' : '') +
+    '</div></div>' +
+    '<p class="admin-sub">Create albums, then add photos into them.</p>' +
+    albumEditor + imageForm +
+    '<div class="grid3">'+(albumCards || '<div class="empty-box">No albums yet.</div>')+'</div>';
+}
+
+function renderBannersTab(){
+  let form = "";
+  if (state.showBannerForm){
+    const bf = state.bannerForm;
+    form = '<div class="panel" style="margin-bottom:16px">' +
+      '<label class="upload-box" id="banner-image-box" style="width:100%;height:110px;margin-bottom:14px;'+(bf.imageUrl?('background-image:url(\''+bf.imageUrl+'\');border-style:solid;'):'')+'">' +
+      (bf.imageUrl?'':ic('upload',16)+'<span>Banner image</span>') +
+      '<input type="file" accept="image/*" id="banner-image-input" style="display:none"/></label>' +
+      '<p class="field-label">Title (optional)</p><input class="input" id="banner-title" value="'+esc(bf.title)+'"/>' +
+      '<p class="field-label">Subtitle (optional)</p><input class="input" id="banner-subtitle" value="'+esc(bf.subtitle)+'"/>' +
+      '<div class="row-gap"><button class="btn btn-primary" style="width:auto;padding:9px 16px" id="save-banner-btn" '+(state.uploadingKey==='banner'?'disabled':'')+'>'+(state.uploadingKey==='banner'?'<span class="spinner"></span>':'Save banner')+'</button>' +
+      '<button class="btn btn-secondary" style="width:auto;padding:9px 16px" id="cancel-banner-btn">Cancel</button></div></div>';
+  }
+  const list = (settings.banners || []).map((b, i) => '<div class="user-row"><div class="user-top">' +
+    '<span class="user-email">'+esc(b.title || "Banner "+(i+1))+'</span>' +
+    '<div class="row-gap"><button class="status-pill '+(b.active!==false?'status-active':'status-blocked')+'" data-toggle-banner="'+i+'">'+(b.active!==false?'active':'hidden')+'</button>' +
+    '<button class="remove-pill" data-delete-banner="'+i+'">Delete</button></div></div></div>').join("");
+
+  return '<div class="section-title" style="margin-bottom:2px"><h1 class="admin-h1" style="margin:0">Banners</h1>' +
+    '<button class="btn btn-primary" style="width:auto;padding:9px 14px" id="add-banner-btn">'+ic('plus',14)+' New banner</button></div>' +
+    '<p class="admin-sub">Banners appear as a scrolling strip at the top of the homepage.</p>' +
+    form +
+    '<div class="panel">'+(list || '<p style="font-size:13px;color:var(--sub)">No banners yet.</p>')+'</div>';
+}
+
+function renderPagesTab(){
+  let form = "";
+  if (state.editingPage){
+    const pf = state.pageForm;
+    form = '<div class="panel" style="margin-bottom:16px">' +
+      '<p class="field-label">Title</p><input class="input" id="page-title" value="'+esc(pf.title)+'"/>' +
+      '<p class="field-label">Content</p><textarea class="input" id="page-content" rows="6">'+esc(pf.content)+'</textarea>' +
+      '<label class="row-gap" style="margin-bottom:12px"><input type="checkbox" id="page-published" '+(pf.published?'checked':'')+'/> Published (visible to users)</label>' +
+      '<div class="row-gap"><button class="btn btn-primary" style="width:auto;padding:9px 16px" id="save-page-btn">Save page</button>' +
+      '<button class="btn btn-secondary" style="width:auto;padding:9px 16px" id="cancel-page-btn">Cancel</button></div></div>';
+  }
+  const list = pages.map(p => '<div class="user-row"><div class="user-top">' +
+    '<span class="user-email">'+esc(p.title)+(p.published===false?' <span style="color:#64748b;font-size:11px">(draft)</span>':'')+'</span>' +
+    '<div class="row-gap"><button class="btn btn-secondary" style="width:auto;padding:6px 12px;font-size:12px" data-edit-page="'+p.id+'">Edit</button>' +
+    '<button class="remove-pill" data-delete-page="'+p.id+'">Delete</button></div></div></div>').join("");
+
+  return '<div class="section-title" style="margin-bottom:2px"><h1 class="admin-h1" style="margin:0">Dynamic Pages</h1>' +
+    '<button class="btn btn-primary" style="width:auto;padding:9px 14px" id="new-page-btn">'+ic('plus',14)+' New page</button></div>' +
+    '<p class="admin-sub">Simple text pages (About, Terms, Contact, etc.) users can view from a link you share.</p>' +
+    form +
+    '<div class="panel">'+(list || '<p style="font-size:13px;color:var(--sub)">No pages yet.</p>')+'</div>';
+}
+
+function renderSettingsTab(){
+  return '<h1 class="admin-h1">Site Settings</h1>' +
+    '<div class="panel" style="max-width:420px">' +
+    '<p class="field-label">Logo</p>' +
+    '<label class="upload-box" id="logo-upload-box" style="width:66px;height:66px;margin-bottom:14px;'+(state.logoUpload.imageUrl||settings.logoUrl?('background-image:url(\''+(state.logoUpload.imageUrl||settings.logoUrl)+'\');border-style:solid;'):'')+'">' +
+    (state.logoUpload.imageUrl||settings.logoUrl ? '' : ic('upload',16)) +
+    '<input type="file" accept="image/*" id="logo-image-input" style="display:none"/></label>' +
+    '<p class="field-label">Website name</p><input class="input" id="site-name-input" value="'+esc(state.siteNameInput || settings.siteName || "")+'"/>' +
+    '<button class="btn btn-primary" style="width:auto;padding:9px 16px" id="save-settings-btn" '+(state.uploadingKey==='logo'?'disabled':'')+'>'+(state.uploadingKey==='logo'?'<span class="spinner"></span>':'Save changes')+'</button>' +
+    '</div>' +
+    '<div class="panel" style="max-width:420px;margin-top:14px">' +
+    '<p class="field-label">Admin panel PIN</p>' +
+    '<p style="font-size:12px;color:var(--sub);margin:0 0 10px">Tap the logo 8 times, then enter this PIN, to open the admin panel. '+(adminPin?'A PIN is currently set.':'No PIN is set yet — set one now.')+'</p>' +
+    '<input class="input pin-input" id="new-pin-input" maxlength="8" inputmode="numeric" placeholder="4–8 digits"/>' +
+    '<button class="btn btn-primary" style="width:auto;padding:9px 16px" id="save-pin-btn">Save PIN</button>' +
+    '</div>' +
+    '<div class="panel" style="max-width:420px;margin-top:14px">' +
+    '<p class="field-label">Super admin (hardcoded)</p>' +
+    '<p style="font-size:13px;font-family:monospace">'+esc(SUPER_ADMIN_EMAIL)+'</p>' +
+    '<p style="font-size:12px;color:var(--sub);margin-top:8px">This email always becomes an admin automatically on first sign-in. To change it, edit SUPER_ADMIN_EMAIL near the top of this file&#39;s script, and the matching value in your Firestore security rules.</p>' +
+    '</div>';
+}
+
+/* ============================================================
+   ADMIN HANDLERS
+   ============================================================ */
+function attachAdminHandlers(){
+  document.querySelectorAll("[data-tab]").forEach(el => {
+    el.onclick = () => {
+      state.adminTab = el.getAttribute("data-tab");
+      state.editingFolder = null; state.showContentForm = false;
+      state.editingAlbum = null; state.showImageForm = false;
+      state.showBannerForm = false; state.editingPage = null;
+      render();
+    };
+  });
+  ["exit-admin-desktop","exit-admin-mobile"].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.onclick = () => { state.adminOpen = false; render(); };
+  });
+
+  attachUsersHandlers();
+  attachFoldersHandlers();
+  attachContentHandlers();
+  attachGalleryHandlers();
+  attachBannersHandlers();
+  attachPagesHandlers();
+  attachSettingsHandlers();
+}
+
+function attachUsersHandlers(){
+  document.querySelectorAll("[data-toggle-folder]").forEach(el => {
+    el.onclick = async () => {
+      const parts = el.getAttribute("data-toggle-folder").split("|");
+      const email = parts[0], folderId = parts[1];
+      const u = users.find(x => x.email === email);
+      if (!u) return;
+      const has = (u.allowedFolders||[]).includes(folderId);
+      const batch = db.batch();
+      batch.set(db.collection("authorizedUsers").doc(email),
+        { allowedFolders: has ? FieldValue.arrayRemove(folderId) : FieldValue.arrayUnion(folderId) }, { merge: true });
+      batch.update(db.collection("folders").doc(folderId),
+        { allowedEmails: has ? FieldValue.arrayRemove(email) : FieldValue.arrayUnion(email) });
+      try { await batch.commit(); } catch(e){ console.error(e); toast("Failed to update access."); }
+    };
+  });
+  document.querySelectorAll("[data-toggle-status]").forEach(el => {
+    el.onclick = async () => {
+      const email = el.getAttribute("data-toggle-status");
+      const u = users.find(x => x.email === email);
+      if (!u) return;
+      try {
+        await db.collection("authorizedUsers").doc(email).set({ status: u.status === "active" ? "blocked" : "active" }, { merge: true });
+      } catch(e){ console.error(e); toast("Failed to update status."); }
+    };
+  });
+  document.querySelectorAll("[data-toggle-role]").forEach(el => {
+    el.onclick = async () => {
+      const email = el.getAttribute("data-toggle-role");
+      const u = users.find(x => x.email === email);
+      if (!u) return;
+      try {
+        await db.collection("authorizedUsers").doc(email).set({ role: u.role === "admin" ? "user" : "admin" }, { merge: true });
+      } catch(e){ console.error(e); toast("Failed to update role."); }
+    };
+  });
+  document.querySelectorAll("[data-remove-user]").forEach(el => {
+    el.onclick = () => {
+      const email = el.getAttribute("data-remove-user");
+      askConfirm("Remove user?", email + " will lose access immediately.", async () => {
+        const u = users.find(x => x.email === email);
+        const batch = db.batch();
+        batch.delete(db.collection("authorizedUsers").doc(email));
+        (u && u.allowedFolders || []).forEach(fid => batch.update(db.collection("folders").doc(fid), { allowedEmails: FieldValue.arrayRemove(email) }));
+        try { await batch.commit(); toast("User removed."); } catch(e){ console.error(e); toast("Failed to remove user."); }
+      });
+    };
+  });
+  document.querySelectorAll("[data-new-access]").forEach(el => {
+    el.onclick = () => {
+      const id = el.getAttribute("data-new-access");
+      const idx = state.newUserAccess.indexOf(id);
+      if (idx >= 0) state.newUserAccess.splice(idx,1); else state.newUserAccess.push(id);
+      const emailInput = document.getElementById("new-user-email");
+      if (emailInput) state.newUserEmail = emailInput.value;
+      render();
+    };
+  });
+  const addUserBtn = document.getElementById("add-user-btn");
+  if (addUserBtn) addUserBtn.onclick = async () => {
+    const val = document.getElementById("new-user-email").value.trim().toLowerCase();
+    if (!val || !val.endsWith("@gmail.com")){ toast("Please enter a valid Gmail address."); return; }
+    try {
+      const batch = db.batch();
+      batch.set(db.collection("authorizedUsers").doc(val), {
+        email: val, displayName: "", photoURL: "", role: "user", status: "active",
+        allowedFolders: state.newUserAccess.slice(), createdAt: FieldValue.serverTimestamp(),
+        addedBy: state.currentUser.email,
+      });
+      state.newUserAccess.forEach(fid => batch.update(db.collection("folders").doc(fid), { allowedEmails: FieldValue.arrayUnion(val) }));
+      await batch.commit();
+      state.newUserEmail = ""; state.newUserAccess = [];
+      toast("User added.");
+      render();
+    } catch(e){ console.error(e); toast("Failed to add user."); }
+  };
+}
+
+function attachFoldersHandlers(){
+  const newBtn = document.getElementById("new-folder-btn");
+  if (newBtn) newBtn.onclick = () => { state.editingFolder = "new"; state.folderForm = { name:"", description:"", imageUrl:"", _file:null }; render(); };
+  document.querySelectorAll("[data-edit-folder]").forEach(el => {
+    el.onclick = () => {
+      const f = folders.find(x => x.id === el.getAttribute("data-edit-folder"));
+      state.editingFolder = f.id;
+      state.folderForm = { name: f.name, description: f.description||"", imageUrl: f.thumbnailUrl||"", _file:null };
+      render();
+    };
+  });
+  document.querySelectorAll("[data-delete-folder]").forEach(el => {
+    el.onclick = () => {
+      const id = el.getAttribute("data-delete-folder");
+      askConfirm("Delete folder?", "Videos inside will remain but lose their folder.", async () => {
+        try { await db.collection("folders").doc(id).delete(); toast("Folder deleted."); } catch(e){ console.error(e); toast("Failed to delete."); }
+      });
+    };
+  });
+  const uploadBox = document.getElementById("folder-upload-box");
+  const uploadInput = document.getElementById("folder-image-input");
+  if (uploadBox && uploadInput){
+    // label already opens the file picker natively (input is nested inside it)
+    uploadInput.onchange = () => {
+      const file = uploadInput.files && uploadInput.files[0];
+      if (!file) return;
+      state.folderForm._file = file;
+      readFilePreview(file, (dataUrl) => {
+        const nameEl = document.getElementById("folder-name"); const descEl = document.getElementById("folder-desc");
+        if (nameEl) state.folderForm.name = nameEl.value;
+        if (descEl) state.folderForm.description = descEl.value;
+        state.folderForm.imageUrl = dataUrl;
+        render();
+      });
+    };
+  }
+  const saveBtn = document.getElementById("save-folder-btn");
+  if (saveBtn) saveBtn.onclick = async () => {
+    const name = document.getElementById("folder-name").value.trim();
+    const description = document.getElementById("folder-desc").value;
+    if (!name){ toast("Please enter a folder name."); return; }
+    try {
+      let thumbData = {};
+      if (state.folderForm._file){
+        const { url } = await uploadFile(state.folderForm._file, "folders", "folder");
+        thumbData = { thumbnailUrl: url };
+      }
+      if (state.editingFolder === "new"){
+        await db.collection("folders").add({ name, description, order: folders.length, allowedEmails: [], createdAt: FieldValue.serverTimestamp(), ...thumbData });
+      } else {
+        await db.collection("folders").doc(state.editingFolder).update({ name, description, ...thumbData });
+      }
+      state.editingFolder = null;
+      toast("Folder saved.");
+      render();
+    } catch(e){ console.error(e); state.uploadingKey = null; toast("Failed to save folder: " + (e && e.message ? e.message : e)); render(); }
+  };
+  const cancelBtn = document.getElementById("cancel-folder-btn");
+  if (cancelBtn) cancelBtn.onclick = () => { state.editingFolder = null; render(); };
+}
+
+function attachContentHandlers(){
+  const addBtn = document.getElementById("add-content-btn");
+  if (addBtn) addBtn.onclick = () => { state.showContentForm = !state.showContentForm; render(); };
+  document.querySelectorAll("[data-content-type]").forEach(el => {
+    el.onclick = () => {
+      state.contentForm.type = el.getAttribute("data-content-type");
+      syncContentFormFromInputs();
+      render();
+    };
+  });
+  document.querySelectorAll("[data-delete-content]").forEach(el => {
+    el.onclick = () => {
+      const id = el.getAttribute("data-delete-content");
+      askConfirm("Delete this item?", "This cannot be undone.", async () => {
+        try { await db.collection("videos").doc(id).delete(); toast("Deleted."); } catch(e){ console.error(e); toast("Failed to delete."); }
+      });
+    };
+  });
+  const thumbBox = document.getElementById("content-thumb-box");
+  const thumbInput = document.getElementById("content-thumb-input");
+  if (thumbBox && thumbInput){
+    // label already opens the file picker natively (input is nested inside it)
+    thumbInput.onchange = () => {
+      const file = thumbInput.files && thumbInput.files[0];
+      if (!file) return;
+      state.contentForm._imgFile = file;
+      readFilePreview(file, (dataUrl) => { syncContentFormFromInputs(); state.contentForm.imageUrl = dataUrl; render(); });
+    };
+  }
+  const vidBox = document.getElementById("content-video-box");
+  const vidInput = document.getElementById("content-video-input");
+  if (vidBox && vidInput){
+    // label already opens the file picker natively (input is nested inside it)
+    vidInput.onchange = () => {
+      const file = vidInput.files && vidInput.files[0];
+      if (!file) return;
+      state.contentForm._vidFile = file;
+      syncContentFormFromInputs();
+      state.contentForm.videoUrl = "pending";
+      render();
+    };
+  }
+  const saveBtn = document.getElementById("save-content-btn");
+  if (saveBtn) saveBtn.onclick = async () => {
+    const title = document.getElementById("content-title").value.trim();
+    if (!title){ toast("Please enter a title."); return; }
+    const description = document.getElementById("content-desc").value;
+    const folderId = document.getElementById("content-folder").value || null;
+    const type = state.contentForm.type;
+    try {
+      let thumbData = {};
+      if (state.contentForm._imgFile){
+        const { url } = await uploadFile(state.contentForm._imgFile, "thumbnails", "content-thumb");
+        thumbData = { thumbnailUrl: url };
+      }
+      let videoData = {};
+      if (type === "video" && state.contentForm._vidFile){
+        const { url } = await uploadFile(state.contentForm._vidFile, "video-files", "content-video");
+        videoData = { videoUrl: url };
+      }
+      await db.collection("videos").add({
+        title, description, folderId, type, views: 0,
+        duration: type === "video" ? "" : FieldValue.delete ? undefined : "",
+        createdAt: FieldValue.serverTimestamp(), ...thumbData, ...videoData,
+      });
+      state.contentForm = { type: "video", title: "", description: "", folderId: "", imageUrl: "", _imgFile: null, videoUrl: "", _vidFile: null };
+      state.showContentForm = false;
+      toast("Added.");
+      render();
+    } catch(e){ console.error(e); state.uploadingKey = null; toast("Failed to save: " + (e && e.message ? e.message : e)); render(); }
+  };
+  const cancelBtn = document.getElementById("cancel-content-btn");
+  if (cancelBtn) cancelBtn.onclick = () => { state.showContentForm = false; render(); };
+}
+function syncContentFormFromInputs(){
+  const t = document.getElementById("content-title"); const d = document.getElementById("content-desc"); const f = document.getElementById("content-folder");
+  if (t) state.contentForm.title = t.value;
+  if (d) state.contentForm.description = d.value;
+  if (f) state.contentForm.folderId = f.value;
+}
+
+function attachGalleryHandlers(){
+  const newAlbumBtn = document.getElementById("new-album-btn");
+  if (newAlbumBtn) newAlbumBtn.onclick = () => { state.editingAlbum = "new"; state.albumForm = { name:"", description:"", imageUrl:"", _file:null }; render(); };
+  document.querySelectorAll("[data-edit-album]").forEach(el => {
+    el.onclick = () => {
+      const a = albums.find(x => x.id === el.getAttribute("data-edit-album"));
+      state.editingAlbum = a.id;
+      state.albumForm = { name: a.name, description: a.description||"", imageUrl: a.coverUrl||"", _file:null };
+      render();
+    };
+  });
+  document.querySelectorAll("[data-delete-album]").forEach(el => {
+    el.onclick = () => {
+      const id = el.getAttribute("data-delete-album");
+      askConfirm("Delete album?", "Photos inside will also need to be removed separately.", async () => {
+        try { await db.collection("albums").doc(id).delete(); toast("Album deleted."); } catch(e){ console.error(e); toast("Failed."); }
+      });
+    };
+  });
+  const coverBox = document.getElementById("album-cover-box");
+  const coverInput = document.getElementById("album-cover-input");
+  if (coverBox && coverInput){
+    // label already opens the file picker natively (input is nested inside it)
+    coverInput.onchange = () => {
+      const file = coverInput.files && coverInput.files[0];
+      if (!file) return;
+      state.albumForm._file = file;
+      readFilePreview(file, (dataUrl) => {
+        const n = document.getElementById("album-name"); const d = document.getElementById("album-desc");
+        if (n) state.albumForm.name = n.value; if (d) state.albumForm.description = d.value;
+        state.albumForm.imageUrl = dataUrl; render();
+      });
+    };
+  }
+  const saveAlbumBtn = document.getElementById("save-album-btn");
+  if (saveAlbumBtn) saveAlbumBtn.onclick = async () => {
+    const name = document.getElementById("album-name").value.trim();
+    if (!name){ toast("Please enter an album name."); return; }
+    const description = document.getElementById("album-desc").value;
+    try {
+      let coverData = {};
+      if (state.albumForm._file){
+        const { url } = await uploadFile(state.albumForm._file, "albums", "album");
+        coverData = { coverUrl: url };
+      }
+      if (state.editingAlbum === "new"){
+        await db.collection("albums").add({ name, description, createdAt: FieldValue.serverTimestamp(), ...coverData });
+      } else {
+        await db.collection("albums").doc(state.editingAlbum).update({ name, description, ...coverData });
+      }
+      state.editingAlbum = null; toast("Album saved."); render();
+    } catch(e){ console.error(e); state.uploadingKey = null; toast("Failed to save album: " + (e && e.message ? e.message : e)); render(); }
+  };
+  const cancelAlbumBtn = document.getElementById("cancel-album-btn");
+  if (cancelAlbumBtn) cancelAlbumBtn.onclick = () => { state.editingAlbum = null; render(); };
+
+  const addImageBtn = document.getElementById("add-image-btn");
+  if (addImageBtn) addImageBtn.onclick = () => {
+    state.showImageForm = true;
+    state.imageForm = { albumId: albums[0] ? albums[0].id : "", caption: "", imageUrl: "", _file: null };
+    render();
+  };
+  const imgFileBox = document.getElementById("image-file-box");
+  const imgFileInput = document.getElementById("image-file-input");
+  if (imgFileBox && imgFileInput){
+    // label already opens the file picker natively (input is nested inside it)
+    imgFileInput.onchange = () => {
+      const file = imgFileInput.files && imgFileInput.files[0];
+      if (!file) return;
+      state.imageForm._file = file;
+      readFilePreview(file, (dataUrl) => {
+        const sel = document.getElementById("image-album-select"); const cap = document.getElementById("image-caption");
+        if (sel) state.imageForm.albumId = sel.value; if (cap) state.imageForm.caption = cap.value;
+        state.imageForm.imageUrl = dataUrl; render();
+      });
+    };
+  }
+  const saveImageBtn = document.getElementById("save-image-btn");
+  if (saveImageBtn) saveImageBtn.onclick = async () => {
+    const albumId = document.getElementById("image-album-select").value;
+    const caption = document.getElementById("image-caption").value;
+    if (!albumId){ toast("Please select an album."); return; }
+    if (!state.imageForm._file){ toast("Please choose a photo."); return; }
+    try {
+      const { url } = await uploadFile(state.imageForm._file, "gallery-images", "image");
+      await db.collection("images").add({ albumId, url, caption, createdAt: FieldValue.serverTimestamp() });
+      state.showImageForm = false; toast("Photo added."); render();
+    } catch(e){ console.error(e); state.uploadingKey = null; toast("Failed to add photo."); render(); }
+  };
+  const cancelImageBtn = document.getElementById("cancel-image-btn");
+  if (cancelImageBtn) cancelImageBtn.onclick = () => { state.showImageForm = false; render(); };
+}
+
+function attachBannersHandlers(){
+  const addBtn = document.getElementById("add-banner-btn");
+  if (addBtn) addBtn.onclick = () => { state.showBannerForm = true; state.bannerForm = { title:"", subtitle:"", imageUrl:"", _file:null, active:true }; render(); };
+  const imgBox = document.getElementById("banner-image-box");
+  const imgInput = document.getElementById("banner-image-input");
+  if (imgBox && imgInput){
+    // label already opens the file picker natively (input is nested inside it)
+    imgInput.onchange = () => {
+      const file = imgInput.files && imgInput.files[0];
+      if (!file) return;
+      state.bannerForm._file = file;
+      readFilePreview(file, (dataUrl) => {
+        const t = document.getElementById("banner-title"); const s = document.getElementById("banner-subtitle");
+        if (t) state.bannerForm.title = t.value; if (s) state.bannerForm.subtitle = s.value;
+        state.bannerForm.imageUrl = dataUrl; render();
+      });
+    };
+  }
+  const saveBtn = document.getElementById("save-banner-btn");
+  if (saveBtn) saveBtn.onclick = async () => {
+    const title = document.getElementById("banner-title").value;
+    const subtitle = document.getElementById("banner-subtitle").value;
+    if (!state.bannerForm._file && !state.bannerForm.imageUrl){ toast("Please choose an image."); return; }
+    try {
+      let imageUrl = settings.banners ? null : null;
+      if (state.bannerForm._file){
+        const { url } = await uploadFile(state.bannerForm._file, "banners", "banner");
+        imageUrl = url;
+      }
+      const newBanner = { title, subtitle, imageUrl: imageUrl || state.bannerForm.imageUrl, active: true };
+      const current = settings.banners || [];
+      await db.collection("settings").doc("site").set({ banners: current.concat([newBanner]) }, { merge: true });
+      state.showBannerForm = false; toast("Banner added."); render();
+    } catch(e){ console.error(e); state.uploadingKey = null; toast("Failed to save banner: " + (e && e.message ? e.message : e)); render(); }
+  };
+  const cancelBtn = document.getElementById("cancel-banner-btn");
+  if (cancelBtn) cancelBtn.onclick = () => { state.showBannerForm = false; render(); };
+
+  document.querySelectorAll("[data-toggle-banner]").forEach(el => {
+    el.onclick = async () => {
+      const i = Number(el.getAttribute("data-toggle-banner"));
+      const current = (settings.banners || []).slice();
+      current[i] = { ...current[i], active: current[i].active === false };
+      try { await db.collection("settings").doc("site").set({ banners: current }, { merge: true }); } catch(e){ console.error(e); toast("Failed."); }
+    };
+  });
+  document.querySelectorAll("[data-delete-banner]").forEach(el => {
+    el.onclick = () => {
+      const i = Number(el.getAttribute("data-delete-banner"));
+      askConfirm("Delete this banner?", "It will be removed from the homepage.", async () => {
+        const current = (settings.banners || []).slice();
+        current.splice(i, 1);
+        try { await db.collection("settings").doc("site").set({ banners: current }, { merge: true }); toast("Banner deleted."); } catch(e){ console.error(e); toast("Failed."); }
+      });
+    };
+  });
+}
+
+function attachPagesHandlers(){
+  const newBtn = document.getElementById("new-page-btn");
+  if (newBtn) newBtn.onclick = () => { state.editingPage = "new"; state.pageForm = { title:"", slug:"", content:"", published:true }; render(); };
+  document.querySelectorAll("[data-edit-page]").forEach(el => {
+    el.onclick = () => {
+      const p = pages.find(x => x.id === el.getAttribute("data-edit-page"));
+      state.editingPage = p.id;
+      state.pageForm = { title: p.title, slug: p.slug||"", content: p.content||"", published: p.published !== false };
+      render();
+    };
+  });
+  document.querySelectorAll("[data-delete-page]").forEach(el => {
+    el.onclick = () => {
+      const id = el.getAttribute("data-delete-page");
+      askConfirm("Delete page?", "This cannot be undone.", async () => {
+        try { await db.collection("pages").doc(id).delete(); toast("Page deleted."); } catch(e){ console.error(e); toast("Failed."); }
+      });
+    };
+  });
+  const saveBtn = document.getElementById("save-page-btn");
+  if (saveBtn) saveBtn.onclick = async () => {
+    const title = document.getElementById("page-title").value.trim();
+    if (!title){ toast("Please enter a title."); return; }
+    const content = document.getElementById("page-content").value;
+    const published = document.getElementById("page-published").checked;
+    try {
+      if (state.editingPage === "new"){
+        await db.collection("pages").add({ title, content, published, createdAt: FieldValue.serverTimestamp() });
+      } else {
+        await db.collection("pages").doc(state.editingPage).update({ title, content, published });
+      }
+      state.editingPage = null; toast("Page saved."); render();
+    } catch(e){ console.error(e); toast("Failed to save page."); }
+  };
+  const cancelBtn = document.getElementById("cancel-page-btn");
+  if (cancelBtn) cancelBtn.onclick = () => { state.editingPage = null; render(); };
+}
+
+function attachSettingsHandlers(){
+  const logoBox = document.getElementById("logo-upload-box");
+  const logoInput = document.getElementById("logo-image-input");
+  if (logoBox && logoInput){
+    // label already opens the file picker natively (input is nested inside it)
+    logoInput.onchange = () => {
+      const file = logoInput.files && logoInput.files[0];
+      if (!file) return;
+      state.logoUpload._file = file;
+      readFilePreview(file, (dataUrl) => {
+        const n = document.getElementById("site-name-input");
+        if (n) state.siteNameInput = n.value;
+        state.logoUpload.imageUrl = dataUrl;
+        render();
+      });
+    };
+  }
+  const saveBtn = document.getElementById("save-settings-btn");
+  if (saveBtn) saveBtn.onclick = async () => {
+    const siteName = document.getElementById("site-name-input").value.trim() || settings.siteName || "Vaultreel";
+    try {
+      let logoData = {};
+      if (state.logoUpload._file){
+        const { url } = await uploadFile(state.logoUpload._file, "branding", "logo");
+        logoData = { logoUrl: url };
+      }
+      await db.collection("settings").doc("site").set({ siteName, ...logoData }, { merge: true });
+      state.logoUpload = { imageUrl: "", _file: null };
+      toast("Settings saved.");
+      render();
+    } catch(e){ console.error(e); state.uploadingKey = null; toast("Failed to save settings."); render(); }
+  };
+  const savePinBtn = document.getElementById("save-pin-btn");
+  if (savePinBtn) savePinBtn.onclick = async () => {
+    const val = document.getElementById("new-pin-input").value.trim();
+    if (!/^\d{4,8}$/.test(val)){ toast("PIN must be 4-8 digits."); return; }
+    try {
+      await db.collection("settings").doc("adminAccess").set({ pin: val }, { merge: true });
+      toast("PIN updated.");
+    } catch(e){ console.error(e); toast("Failed to save PIN."); }
+  };
+}
+
+/* ============================================================
+   Wire up the PIN prompt whenever it needs to appear
+   (called from render() via a check, since it uses its own
+   DOM lifecycle separate from the innerHTML-based views above)
+   ============================================================ */
+const _originalRender = render;
+render = function(){
+  _originalRender();
+  if (state.showPinPrompt) showPinModal();
+};
+
+/* close user menu on outside click */
+document.addEventListener("click", () => {
+  const menu = document.getElementById("user-menu");
+  if (menu && !menu.classList.contains("hidden")) menu.classList.add("hidden");
+});
+
+/* boot */
+render();
+</script>
+</body>
+</html>
